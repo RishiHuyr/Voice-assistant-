@@ -69,7 +69,8 @@ Our goal is to make digital services more accessible so that anyone can complete
 
 **Built with the vision of making digital access easier for everyone.**
 
-Add your team members and contributor profiles here.
+- [Kanika Verma](https://github.com/vkanika775-chd)
+- [Mohd Faisal](https://github.com/mohdfaisall157)
 
 ## 🤝 Contributing
 
