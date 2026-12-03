@@ -185,3 +185,49 @@
 .logouticon:hover{background:#343859;color:#fff}
 .logoutbtn{display:inline-flex;align-items:center;gap:5px;color:#a93545;border-color:#f5d5da;background:#fff7f8}
 .logoutbtn:hover{background:#ffecef}
+
+.aifab{position:fixed;right:24px;bottom:24px;z-index:18;border:0;border-radius:999px;background:linear-gradient(135deg,#7461d8,#5844c4);color:#fff;padding:12px 18px;display:inline-flex;align-items:center;gap:9px;font-size:13px;font-weight:700;box-shadow:0 14px 32px #5844c44a;transition:transform .2s,box-shadow .2s}
+.aifab:hover{transform:translateY(-2px);box-shadow:0 18px 36px #5844c45c}
+.aifab.open{background:#24263a}
+.aichat{position:fixed;right:24px;bottom:78px;z-index:19;width:min(380px,calc(100vw - 24px));height:500px;max-height:74vh;background:#fff;border:1px solid #e7e4f4;border-radius:18px;box-shadow:0 24px 60px #16183033;display:flex;flex-direction:column;overflow:hidden}
+.aichathead{padding:12px 14px;border-bottom:1px solid #eeedf5;background:#faf9ff;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.aichattitle{display:flex;align-items:center;gap:9px;min-width:0}
+.aibadge{width:32px;height:32px;border-radius:10px;background:#7461d8;color:#fff;display:grid;place-items:center;flex-shrink:0}
+.aichattitle b{display:block;font-size:12.5px;color:#24263a}
+.aichattitle small{display:block;font-size:10px;color:#7d7f94}
+.aichatcontrols{display:flex;align-items:center;gap:6px}
+.aichatcontrols select{border:1px solid #e4e2f0;background:#fff;border-radius:8px;padding:5px 7px;font-size:11px;color:#34364b;outline:0}
+.aichatcontrols .iconbtn{width:30px;height:30px}
+.aichatbody{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:#fcfcff}
+.aimsg{max-width:86%;padding:10px 12px;border-radius:13px;font-size:12.5px;line-height:1.5;position:relative;display:flex;align-items:flex-end;gap:8px}
+.aimsg p{margin:0;flex:1}
+.aimsg.assistant{align-self:flex-start;background:#f2f0ff;color:#2a2b42;border-bottom-left-radius:4px}
+.aimsg.user{align-self:flex-end;background:#7461d8;color:#fff;border-bottom-right-radius:4px}
+.aispeakbtn{border:0;background:#ffffffb8;color:#5f4dc9;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex-shrink:0}
+.aichips{display:flex;gap:6px;padding:8px 12px;overflow-x:auto;border-top:1px solid #f1f0f7;background:#fff}
+.aichips button{border:1px solid #e6e3f5;background:#faf9ff;color:#5849b8;border-radius:999px;padding:5px 10px;font-size:10.5px;font-weight:600;white-space:nowrap}
+.aichips button:hover{background:#f0edff}
+.aichatinput{display:flex;align-items:center;gap:7px;padding:10px 12px;border-top:1px solid #eeedf5;background:#fff}
+.aichatinput input{flex:1;border:1px solid #e5e4f0;border-radius:10px;padding:9px 11px;font-size:12.5px;outline:0;min-width:0}
+.aichatinput input:focus{border-color:#7461d8}
+.aimic,.aisend{width:36px;height:36px;border-radius:10px;border:0;display:grid;place-items:center;flex-shrink:0}
+.aimic{background:#f0edff;color:#6c59d4}
+.aimic.listening{background:#e15568;color:#fff}
+.aisend{background:#7461d8;color:#fff}
+.aisend:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:600px){.aifab{right:14px;bottom:14px;padding:11px 15px}.aichat{right:12px;bottom:68px;width:calc(100vw - 24px)}}
+
+.extractcard{display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:12px;padding:12px 14px;margin:0 0 14px;text-align:left;border:1px solid #dfd8fb;background:#f5f3ff}
+.extractcard.loading{justify-content:center;color:#5f4dc9;font-size:12px;font-weight:600}
+.extractcard.ambiguous{background:#fff8eb;border-color:#f4d59c}
+.extractmeta{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.extractmeta small{font-size:11px;color:#73758a;overflow-wrap:anywhere}
+.extractmeta b{font-size:13px;color:#24263a}
+.extractactions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.extractactions .primary,.extractactions .secondary{padding:8px 12px;font-size:11.5px}
+.langdetectpill{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;padding:7px 12px;border-radius:999px;background:#f3f0ff;border:1px solid #dfd8fb;color:#5844c4;font-size:11.5px}
+.langdetectpill button{border:1px solid #cfc4f9;background:#fff;color:#5844c4;border-radius:999px;padding:3px 9px;font-size:10.5px;font-weight:700}
+.langdetectpill button:hover{background:#7461d8;border-color:#7461d8;color:#fff}
+.aimsgcontent{flex:1;display:flex;flex-direction:column;gap:4px}
+.aidetecttag{font-size:10px;color:#6c59d4;font-weight:700}
+@media(max-width:600px){.extractcard{flex-direction:column;align-items:stretch}}

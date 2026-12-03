@@ -58,7 +58,9 @@ import {
 } from './data';
 import { ColdEmailCrowdHero } from './components/ui/cold-email-crowd-hero';
 import { AuthPages } from './components/AuthPages';
+import { AiVoiceChat } from './components/AiVoiceChat';
 import {
+  apiExtractField,
   apiGetCurrentUser,
   apiLogout,
   clearSubmissionsFromFirebase,
@@ -67,6 +69,15 @@ import {
   syncSubmissionToFirebase,
   type OrvyaUser,
 } from './firebase';
+import {
+  newRequestSignal,
+  playSpeech,
+  registerMedia,
+  registerRecognition,
+  stopAllVoiceAndAudio,
+  stopMicrophoneOnly,
+  stopPlaybackOnly,
+} from './voiceManager';
 
 const HISTORY_KEY = 'orvya-submissions-v1';
 const PREFS_KEY = 'orvya-voice-prefs-v1';
@@ -226,6 +237,19 @@ export default function App() {
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState('');
   const [micError, setMicError] = useState('');
+  const [extracting, setExtracting] = useState(false);
+  const [pendingExtract, setPendingExtract] = useState<{
+    raw: string;
+    value: string;
+    followUp?: string;
+    source?: string;
+  } | null>(null);
+  const [detectedLangInfo, setDetectedLangInfo] = useState<{
+    primary: Lang;
+    languages: Lang[];
+    isMixed: boolean;
+    label: string;
+  } | null>(null);
   const [levels, setLevels] = useState<number[]>(() => Array(25).fill(8));
   const [complete, setComplete] = useState(false);
   const [editingSingle, setEditingSingle] = useState(false);
@@ -288,6 +312,7 @@ export default function App() {
   }, [user, refreshFromFirebase]);
 
   const navigate = useCallback((to: AppRoute | string, replace = false) => {
+    stopAllVoiceAndAudio();
     const clean = normalizePath(to);
     if (window.location.pathname !== clean) {
       if (replace) window.history.replaceState({}, '', clean);
@@ -343,13 +368,14 @@ export default function App() {
   }, [prefs]);
 
   const handleLogout = async () => {
+    stopAllVoiceAndAudio();
     await apiLogout();
-    stopListening();
-    window.speechSynthesis?.cancel();
     setUser(null);
     setActive('');
     setComplete(false);
     setPendingFormId(null);
+    setPendingExtract(null);
+    setExtracting(false);
     setHistory([]);
     localStorage.removeItem(HISTORY_KEY);
     setAuthNotice('');
@@ -365,57 +391,26 @@ export default function App() {
   }, [toast]);
 
   const speak = useCallback(
-    (text: string, onEnd?: () => void) => {
-      if (!('speechSynthesis' in window)) {
-        setToast('Speech synthesis is not supported in this browser');
-        onEnd?.();
-        return;
-      }
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      const voices = window.speechSynthesis.getVoices();
-      const primaryCode = langs[lang].speech.toLowerCase();
-      const shortCode = primaryCode.split('-')[0];
-      const fallbackCode = langs[lang].fallbackSpeech.toLowerCase();
-
-      const matchedVoice =
-        voices.find((v) => v.lang.toLowerCase() === primaryCode) ||
-        voices.find((v) => v.lang.toLowerCase().startsWith(shortCode)) ||
-        voices.find((v) => v.lang.toLowerCase() === fallbackCode) ||
-        voices.find((v) => v.lang.toLowerCase().startsWith(fallbackCode.split('-')[0]));
-
-      if (matchedVoice) {
-        u.voice = matchedVoice;
-        u.lang = matchedVoice.lang;
-      } else {
-        u.lang = langs[lang].fallbackSpeech;
-      }
-
-      u.rate = prefs.rate;
-      if (onEnd) {
-        u.onend = () => onEnd();
-      }
-      window.speechSynthesis.speak(u);
+    (text: string, onEnd?: () => void, langOverride?: Lang) => {
+      const target = langOverride && langs[langOverride] ? langOverride : lang;
+      playSpeech(text, {
+        langCode: langs[target].speech,
+        fallbackCode: langs[target].fallbackSpeech,
+        rate: prefs.rate,
+        onEnd,
+        onError: (msg) => setToast(msg),
+      });
     },
     [lang, prefs.rate]
   );
 
   const stopListening = useCallback(() => {
-    if (recRef.current) {
-      const r = recRef.current;
-      recRef.current = null;
-      try {
-        r.onend = null;
-        r.onerror = null;
-        r.stop();
-      } catch {
-        // ignore stop errors
-      }
-    }
+    recRef.current = null;
     if (audioCleanupRef.current) {
       audioCleanupRef.current();
       audioCleanupRef.current = null;
     }
+    stopMicrophoneOnly();
     setListening(false);
     setInterim('');
     setLevels(Array(25).fill(8));
@@ -423,9 +418,9 @@ export default function App() {
 
   useEffect(() => {
     return () => {
-      stopListening();
+      stopAllVoiceAndAudio();
     };
-  }, [stopListening, active, idx, lang]);
+  }, [active, idx, lang, route]);
 
   const startAudioMeter = useCallback(async () => {
     if (!navigator.mediaDevices?.getUserMedia) return;
@@ -449,6 +444,7 @@ export default function App() {
         raf = requestAnimationFrame(tick);
       };
       raf = requestAnimationFrame(tick);
+      registerMedia(stream, null, ctx, raf);
       audioCleanupRef.current = () => {
         cancelAnimationFrame(raf);
         stream.getTracks().forEach((tr) => tr.stop());
@@ -477,6 +473,9 @@ export default function App() {
     setDocPreviews({});
     setCurrentRefId(makeRefId());
     setEditingSingle(false);
+    setPendingExtract(null);
+    setDetectedLangInfo(null);
+    setExtracting(false);
     setComplete(false);
     navigate(`/form/${id}`);
   };
@@ -504,11 +503,14 @@ export default function App() {
   };
 
   const reset = () => {
+    stopAllVoiceAndAudio();
     stopListening();
-    window.speechSynthesis?.cancel();
     setActive('');
     setComplete(false);
     setEditingSingle(false);
+    setPendingExtract(null);
+    setDetectedLangInfo(null);
+    setExtracting(false);
     setIdx(0);
     setAnswers({});
     setValue('');
@@ -630,6 +632,7 @@ export default function App() {
 
     if (editingSingle || idx >= form!.fields.length - 1) {
       setEditingSingle(false);
+      setDetectedLangInfo(null);
       setComplete(true);
       saveSubmission(active, updated, checkedDocs, refId, 'completed');
       setToast(editingSingle ? 'Updated and returned to review' : t.done);
@@ -639,6 +642,7 @@ export default function App() {
     } else {
       const nextIdx = idx + 1;
       setIdx(nextIdx);
+      setDetectedLangInfo(null);
       setValue(updated[form!.fields[nextIdx]] || '');
       saveSubmission(active, updated, checkedDocs, refId, 'in_progress');
     }
@@ -649,6 +653,7 @@ export default function App() {
       stopListening();
       return;
     }
+    stopPlaybackOnly();
     setMicError('');
     setInterim('');
 
@@ -672,6 +677,7 @@ export default function App() {
     const targetLocale = overrideLocale || langs[lang].speech;
     const r = new SR();
     recRef.current = r;
+    registerRecognition(r);
     r.lang = targetLocale;
     r.interimResults = true;
     r.maxAlternatives = 1;
@@ -705,7 +711,52 @@ export default function App() {
       stopListening();
     };
 
+    let handledResult = false;
+    const normalizeVoiceCmd = (raw: string) =>
+      raw
+        .toLowerCase()
+        .replace(/[.!?,।]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const isConfirmCommand = (raw: string) => {
+      const norm = normalizeVoiceCmd(raw);
+      if (!norm) return false;
+      if (/\bconfirm(?:ed)?\b/.test(norm)) return true;
+      if (/(?:कन्फर्म|कंफर्म|कनफर्म|ਕਨਫਰਮ|पुष्टि)/.test(norm)) return true;
+      if (/^(?:yes|ok|okay|save|done|correct|हाँ|हां|जी|सही|होय|হ্যাঁ|ஆம்|ਹਾਂ|ਠੀਕ)$/.test(norm)) {
+        return true;
+      }
+      const words = norm.split(' ');
+      return words.length <= 3 && /\b(yes|ok|okay|save|confirm)\b/.test(norm);
+    };
+
+    const isNextCommand = (raw: string) => {
+      const norm = normalizeVoiceCmd(raw);
+      if (!norm) return false;
+      if (isConfirmCommand(norm)) return true;
+      if (/^(?:next|continue|proceed|आगे|पुढे|এগিয়ে|அடுத்தது|ਅੱਗੇ)$/.test(norm)) return true;
+      return norm.split(' ').length <= 4 && /\b(next|continue|proceed)\b/.test(norm);
+    };
+
+    const triggerConfirmAndMove = (confirmedValue?: string) => {
+      handledResult = true;
+      r.onresult = null;
+      r.onend = null;
+      r.onerror = null;
+      stopListening();
+      if (confirmedValue !== undefined) {
+        setValue(confirmedValue);
+        setPendingExtract(null);
+        next(confirmedValue);
+      } else {
+        setPendingExtract(null);
+        next();
+      }
+    };
+
     r.onresult = (e: any) => {
+      if (handledResult) return;
       let finalTxt = '';
       let interimTxt = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -714,39 +765,114 @@ export default function App() {
         else interimTxt += txt;
       }
       setInterim(interimTxt);
+
+      if (interimTxt.trim()) {
+        const interimNorm = normalizeVoiceCmd(interimTxt);
+        const hasConfirmWord =
+          /\bconfirm(?:ed)?\b/.test(interimNorm) || /(?:कन्फर्म|कंफर्म|कनफर्म|ਕਨਫਰਮ)/.test(interimNorm);
+        if (pendingExtract?.value && hasConfirmWord) {
+          triggerConfirmAndMove(pendingExtract.value);
+          return;
+        }
+        if (!pendingExtract?.value && value.trim() && hasConfirmWord) {
+          triggerConfirmAndMove();
+          return;
+        }
+      }
+
       if (finalTxt.trim()) {
         const spoken = finalTxt.trim();
-        const cmd = spoken.toLowerCase().replace(/[.!?,]/g, '');
+        const cmd = normalizeVoiceCmd(spoken);
         setInterim('');
 
+        if (pendingExtract?.value && isConfirmCommand(spoken)) {
+          triggerConfirmAndMove(pendingExtract.value);
+          return;
+        }
         if (['repeat', 'listen', 'again', 'दोहराएँ', 'दुबारा'].includes(cmd) && field) {
           speak(prompts[lang][field], prefs.handsFree ? () => listenRef.current() : undefined);
           return;
         }
         if (['clear', 'reset', 'साफ़'].includes(cmd)) {
           setValue('');
+          setPendingExtract(null);
           if (prefs.handsFree) listenRef.current();
           return;
         }
         if (['back', 'previous', 'पीछे', 'ਪਿੱਛੇ'].includes(cmd) && idx > 0) {
+          setPendingExtract(null);
           setIdx(idx - 1);
           setValue(answers[form!.fields[idx - 1]] || '');
           return;
         }
-        if (['next', 'continue', 'confirm', 'yes', 'आगे', 'ਅੱਗੇ', 'हाँ'].includes(cmd)) {
-          next();
+        if (value.trim() && isNextCommand(spoken)) {
+          triggerConfirmAndMove();
           return;
         }
 
-        const cleaned = field ? cleanVoiceAnswer(field, spoken) : spoken;
-        setValue(cleaned);
-        if (prefs.handsFree) {
-          speak(`${cleaned}. Say confirm to continue, or speak again to change.`, () => {
-            listenRef.current();
-          });
-        } else if (prefs.confirmReadback) {
-          speak(cleaned);
-        }
+        if (!field) return;
+        setExtracting(true);
+        setPendingExtract(null);
+        const signal = newRequestSignal();
+        apiExtractField(
+          {
+            transcript: spoken,
+            field,
+            fieldLabel: t[labels[field] as keyof typeof t],
+            fieldHint: fieldRules[field].hint[lang],
+            fieldRule: fieldRules[field].rule[lang],
+            lang,
+            formTitle: form ? title(form.titleKey) : '',
+          },
+          signal
+        ).then((res) => {
+          setExtracting(false);
+          if (signal.aborted) return;
+
+          const detectedPrimary = (
+            res.detectedLanguage && res.detectedLanguage in langs ? res.detectedLanguage : lang
+          ) as Lang;
+          const detectedList = (res.detectedLanguages || [detectedPrimary]).filter(
+            (c): c is Lang => c in langs
+          );
+          if (res.detectionLabel || res.isMixed || detectedPrimary !== lang) {
+            setDetectedLangInfo({
+              primary: detectedPrimary,
+              languages: detectedList.length ? detectedList : [detectedPrimary],
+              isMixed: Boolean(res.isMixed || detectedList.length > 1),
+              label: res.detectionLabel || langs[detectedPrimary].label,
+            });
+          } else {
+            setDetectedLangInfo(null);
+          }
+
+          if (res.status === 'extracted' && res.extractedValue) {
+            setValue(res.extractedValue);
+            setPendingExtract(null);
+            const crossLangNote =
+              res.isMixed || detectedPrimary !== lang
+                ? `AI detected ${res.detectionLabel || langs[detectedPrimary].label} · `
+                : '';
+            setToast(`${crossLangNote}Filled: ${res.extractedValue}`);
+            if (prefs.handsFree) {
+              speak(`${res.extractedValue}. Say confirm to continue, or speak again.`, () => {
+                listenRef.current();
+              });
+            } else if (prefs.confirmReadback) {
+              speak(res.extractedValue);
+            }
+          } else {
+            const followUp =
+              res.followUpQuestion || 'Could you please repeat that detail more clearly?';
+            setPendingExtract({
+              raw: spoken,
+              value: '',
+              followUp,
+              source: res.source,
+            });
+            speak(followUp, prefs.handsFree ? () => listenRef.current() : undefined, detectedPrimary);
+          }
+        });
       }
     };
 
@@ -1191,7 +1317,12 @@ export default function App() {
 
               <section className="templates">
                 {filteredForms.map((f, i) => (
-                  <article className="template" key={f.id}>
+                  <article
+                    className="template"
+                    key={f.id}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => requestStartForm(f.id)}
+                  >
                     <div className={'templateicon ti' + (i % 3)}>{f.icon}</div>
                     <div className="tag">{f.tag}</div>
                     <h3>{title(f.titleKey)}</h3>
@@ -1201,7 +1332,13 @@ export default function App() {
                         <Clock3 size={14} />
                         {f.time} · {f.fields.length} steps
                       </span>
-                      <button aria-label={'Start ' + title(f.titleKey)} onClick={() => requestStartForm(f.id)}>
+                      <button
+                        aria-label={'Start ' + title(f.titleKey)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          requestStartForm(f.id);
+                        }}
+                      >
                         <ChevronRight size={18} />
                       </button>
                     </div>
@@ -1769,6 +1906,73 @@ export default function App() {
                     </div>
                   )}
 
+                  {extracting && (
+                    <div className="extractcard loading">
+                      <Sparkles size={15} />
+                      <span>Extracting key information with AI…</span>
+                    </div>
+                  )}
+
+                  {detectedLangInfo &&
+                    !extracting &&
+                    (detectedLangInfo.isMixed || detectedLangInfo.primary !== lang) && (
+                      <div className="langdetectpill" role="status">
+                        <Sparkles size={13} />
+                        <span>
+                          AI detected: <b>{detectedLangInfo.label}</b>
+                        </span>
+                        {detectedLangInfo.primary !== lang && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLang(detectedLangInfo.primary);
+                              setToast(`Language switched to ${langs[detectedLangInfo.primary].label}`);
+                            }}
+                          >
+                            Switch UI to {langs[detectedLangInfo.primary].label}
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                  {pendingExtract && !extracting && (
+                    <div className={'extractcard ' + (pendingExtract.value ? 'ready' : 'ambiguous')}>
+                      <div className="extractmeta">
+                        <small>Heard: “{pendingExtract.raw}”</small>
+                        {pendingExtract.value ? (
+                          <b>Extracted value: {pendingExtract.value}</b>
+                        ) : (
+                          <b>{pendingExtract.followUp}</b>
+                        )}
+                      </div>
+                      <div className="extractactions">
+                        {pendingExtract.value && (
+                          <button
+                            type="button"
+                            className="primary"
+                            onClick={() => {
+                              setValue(pendingExtract.value);
+                              setPendingExtract(null);
+                              setToast('Confirmed and filled');
+                            }}
+                          >
+                            <Check size={14} /> Confirm & Fill
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => {
+                            setPendingExtract(null);
+                            listen();
+                          }}
+                        >
+                          <Mic size={14} /> Speak again
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="inputrow">
                     <input
                       value={value}
@@ -2003,6 +2207,31 @@ export default function App() {
           </div>
         </div>
       )}
+
+      <AiVoiceChat
+        lang={lang}
+        onChangeLang={(nextLang) => {
+          setLang(nextLang);
+          setToast(`Language set to ${langs[nextLang].label}`);
+        }}
+        activeFormId={active || undefined}
+        activeField={field}
+        formContext={{
+          docs: form ? form.docs[lang] : forms[0].docs[lang],
+          fieldHint: field ? fieldRules[field].hint[lang] : undefined,
+          fieldRule: field ? fieldRules[field].rule[lang] : undefined,
+        }}
+        speakText={(txt, langOverride) => speak(txt, undefined, langOverride)}
+        onAction={(action) => {
+          if (action.type === 'open_form' && action.formId) {
+            start(action.formId, lang);
+          } else if (action.type === 'open_settings') {
+            reset();
+            setTab('settings');
+            navigate('/settings');
+          }
+        }}
+      />
 
       {toast && (
         <div className="toast">

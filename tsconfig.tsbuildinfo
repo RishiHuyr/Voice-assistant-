@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/data.ts","./src/firebase.ts","./src/main.tsx","./src/components/authpages.tsx","./src/components/ui/cold-email-crowd-hero.tsx"],"version":"5.9.3"}
+{"root":["./src/app.tsx","./src/data.ts","./src/firebase.ts","./src/main.tsx","./src/voicemanager.ts","./src/components/aivoicechat.tsx","./src/components/authpages.tsx","./src/components/ui/cold-email-crowd-hero.tsx"],"version":"5.9.3"}

@@ -126,3 +126,84 @@ export async function clearSubmissionsFromFirebase(): Promise<{ ok: boolean; err
     return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
   }
 }
+
+export async function apiAiChat(payload: {
+  message: string;
+  lang: string;
+  activeFormId?: string;
+  activeField?: string;
+  formContext?: { docs?: string[]; fieldHint?: string; fieldRule?: string };
+}): Promise<{
+  reply: string;
+  action?: { type: 'open_form' | 'open_settings'; formId?: string };
+  detectedLanguage?: string;
+  detectedLanguages?: string[];
+  isMixed?: boolean;
+  detectionLabel?: string;
+  error?: string;
+}> {
+  try {
+    const res = await fetch('/api/ai/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) return { reply: '', error: data.error || 'AI chat unavailable' };
+    return data;
+  } catch {
+    return { reply: '', error: 'Cannot reach AI assistant server.' };
+  }
+}
+
+export async function apiExtractField(
+  payload: {
+    transcript: string;
+    field: string;
+    fieldLabel: string;
+    fieldHint?: string;
+    fieldRule?: string;
+    lang: string;
+    formTitle?: string;
+  },
+  signal?: AbortSignal
+): Promise<{
+  status: 'extracted' | 'ambiguous' | 'invalid';
+  extractedValue: string;
+  confidence?: number;
+  followUpQuestion?: string;
+  reason?: string;
+  source?: string;
+  detectedLanguage?: string;
+  detectedLanguages?: string[];
+  isMixed?: boolean;
+  detectionLabel?: string;
+}> {
+  try {
+    const res = await fetch('/api/ai/extract', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      signal,
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      return {
+        status: 'invalid',
+        extractedValue: '',
+        followUpQuestion: 'Could not reach extraction service. Please type or try again.',
+      };
+    }
+    return await res.json();
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      return { status: 'ambiguous', extractedValue: '' };
+    }
+    return {
+      status: 'invalid',
+      extractedValue: '',
+      followUpQuestion: 'Network error while extracting. Please check connection.',
+    };
+  }
+}

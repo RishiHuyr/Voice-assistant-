@@ -3,6 +3,7 @@ export type NavTab = 'overview' | 'forms' | 'activity' | 'settings';
 export type TextScale = 'normal' | 'large' | 'xlarge';
 export type Field =
   | 'name'
+  | 'fatherOccupation'
   | 'dob'
   | 'phone'
   | 'email'
@@ -66,7 +67,7 @@ export const forms: FormDef[] = [
     icon: '✦',
     tag: 'Popular',
     time: '4–6 min',
-    fields: ['name', 'dob', 'phone', 'email', 'education', 'income', 'category', 'address'],
+    fields: ['name', 'fatherOccupation', 'dob', 'phone', 'email', 'education', 'income', 'category', 'address'],
     eligibility: {
       en: 'Students enrolled in school, diploma, or degree programs with family income below ₹8,00,000/year.',
       hi: 'स्कूल, डिप्लोमा या डिग्री में नामांकित छात्र जिनकी पारिवारिक आय ₹8,00,000/वर्ष से कम है।',
@@ -219,6 +220,7 @@ export const forms: FormDef[] = [
 export const prompts: Record<Lang, Record<Field, string>> = {
   en: {
     name: 'What is your full name?',
+    fatherOccupation: "What is your father's occupation?",
     dob: 'What is your date of birth?',
     phone: 'What is your mobile number?',
     email: 'What is your email address?',
@@ -231,6 +233,7 @@ export const prompts: Record<Lang, Record<Field, string>> = {
   },
   hi: {
     name: 'आपका पूरा नाम क्या है?',
+    fatherOccupation: 'आपके पिता का व्यवसाय क्या है?',
     dob: 'आपकी जन्म तिथि क्या है?',
     phone: 'आपका मोबाइल नंबर क्या है?',
     email: 'आपका ईमेल पता क्या है?',
@@ -243,6 +246,7 @@ export const prompts: Record<Lang, Record<Field, string>> = {
   },
   pa: {
     name: 'ਤੁਹਾਡਾ ਪੂਰਾ ਨਾਮ ਕੀ ਹੈ?',
+    fatherOccupation: 'ਤੁਹਾਡੇ ਪਿਤਾ ਦਾ ਕਿੱਤਾ ਕੀ ਹੈ?',
     dob: 'ਤੁਹਾਡੀ ਜਨਮ ਮਿਤੀ ਕੀ ਹੈ?',
     phone: 'ਤੁਹਾਡਾ ਮੋਬਾਈਲ ਨੰਬਰ ਕੀ ਹੈ?',
     email: 'ਤੁਹਾਡਾ ਈਮੇਲ ਪਤਾ ਕੀ ਹੈ?',
@@ -255,6 +259,7 @@ export const prompts: Record<Lang, Record<Field, string>> = {
   },
   mr: {
     name: 'तुमचे पूर्ण नाव काय आहे?',
+    fatherOccupation: 'तुमच्या वडिलांचा व्यवसाय काय आहे?',
     dob: 'तुमची जन्मतारीख काय आहे?',
     phone: 'तुमचा मोबाईल नंबर काय आहे?',
     email: 'तुमचा ईमेल पत्ता काय आहे?',
@@ -267,6 +272,7 @@ export const prompts: Record<Lang, Record<Field, string>> = {
   },
   bn: {
     name: 'আপনার পুরো নাম কী?',
+    fatherOccupation: 'আপনার বাবার পেশা কী?',
     dob: 'আপনার জন্ম তারিখ কী?',
     phone: 'আপনার মোবাইল নম্বর কী?',
     email: 'আপনার ইমেল ঠিকানা কী?',
@@ -279,6 +285,7 @@ export const prompts: Record<Lang, Record<Field, string>> = {
   },
   ta: {
     name: 'உங்கள் முழுப் பெயர் என்ன?',
+    fatherOccupation: 'உங்கள் தந்தையின் தொழில் என்ன?',
     dob: 'உங்கள் பிறந்த தேதி என்ன?',
     phone: 'உங்கள் மொபைல் எண் என்ன?',
     email: 'உங்கள் மின்னஞ்சல் முகவரி என்ன?',
@@ -301,6 +308,7 @@ export const quickOptions: Partial<Record<Field, string[]>> = {
 export const demoProfiles: Record<Lang, Record<Field, string>> = {
   en: {
     name: 'Kanika Verma',
+    fatherOccupation: 'Teacher',
     dob: '15/08/2004',
     phone: '9876543210',
     email: 'kanika.verma@example.com',
@@ -313,6 +321,7 @@ export const demoProfiles: Record<Lang, Record<Field, string>> = {
   },
   hi: {
     name: 'कनिका वर्मा',
+    fatherOccupation: 'Teacher',
     dob: '15/08/2004',
     phone: '9876543210',
     email: 'kanika.verma@example.com',
@@ -325,6 +334,7 @@ export const demoProfiles: Record<Lang, Record<Field, string>> = {
   },
   pa: {
     name: 'ਕਨਿਕਾ ਵਰਮਾ',
+    fatherOccupation: 'Teacher',
     dob: '15/08/2004',
     phone: '9876543210',
     email: 'kanika.verma@example.com',
@@ -337,6 +347,7 @@ export const demoProfiles: Record<Lang, Record<Field, string>> = {
   },
   mr: {
     name: 'कनिका वर्मा',
+    fatherOccupation: 'Teacher',
     dob: '15/08/2004',
     phone: '9876543210',
     email: 'kanika.verma@example.com',
@@ -349,6 +360,7 @@ export const demoProfiles: Record<Lang, Record<Field, string>> = {
   },
   bn: {
     name: 'কণিকা ভার্মা',
+    fatherOccupation: 'Teacher',
     dob: '15/08/2004',
     phone: '9876543210',
     email: 'kanika.verma@example.com',
@@ -361,6 +373,7 @@ export const demoProfiles: Record<Lang, Record<Field, string>> = {
   },
   ta: {
     name: 'கனிகா வர்மா',
+    fatherOccupation: 'Teacher',
     dob: '15/08/2004',
     phone: '9876543210',
     email: 'kanika.verma@example.com',
@@ -395,6 +408,25 @@ export const fieldRules: Record<
       ta: 'குறைந்தது 2 எழுத்துகள்.',
     },
     example: 'Kanika Verma',
+  },
+  fatherOccupation: {
+    hint: {
+      en: 'Speak naturally, e.g. "My father teaches mathematics in a school."',
+      hi: 'स्वाभाविक रूप से बोलें, जैसे "मेरे पिता स्कूल में पढ़ाते हैं।"',
+      pa: 'ਆਰਾਮ ਨਾਲ ਬੋਲੋ, ਜਿਵੇਂ "ਮੇਰੇ ਪਿਤਾ ਸਕੂਲ ਵਿੱਚ ਪੜ੍ਹਾਉਂਦੇ ਹਨ।"',
+      mr: 'नैसर्गिकपणे बोला, उदा. "माझे वडील शाळेत शिकवतात."',
+      bn: 'স্বাভাবিকভাবে বলুন, যেমন "আমার বাবা স্কুলে পড়ান।"',
+      ta: 'இயல்பாகப் பேசுங்கள், எ.கா. "என் அப்பா பள்ளியில் கற்பிக்கிறார்."',
+    },
+    rule: {
+      en: 'AI extracts concise occupation.',
+      hi: 'AI मुख्य व्यवसाय निकालता है।',
+      pa: 'AI ਮੁੱਖ ਕਿੱਤਾ ਕੱਢਦਾ ਹੈ।',
+      mr: 'AI अचूक व्यवसाय काढते.',
+      bn: 'AI মূল পেশা বের করে।',
+      ta: 'AI சரியான தொழிலைப் பிரித்தெடுக்கும்.',
+    },
+    example: 'Teacher',
   },
   dob: {
     hint: {
@@ -601,6 +633,7 @@ const enCopy = {
   done: 'Application complete',
   summary: 'Review your details before finishing.',
   name: 'Full name',
+  fatherOccupation: "Father's occupation",
   dob: 'Date of birth',
   phone: 'Mobile number',
   email: 'Email address',
@@ -999,6 +1032,7 @@ export const copy: Record<Lang, typeof enCopy> = {
 
 export const labels: Record<Field, keyof typeof enCopy> = {
   name: 'name',
+  fatherOccupation: 'fatherOccupation',
   dob: 'dob',
   phone: 'phone',
   email: 'email',
